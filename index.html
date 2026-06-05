@@ -53,6 +53,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0E0E10;font-family:
 #xs-btn.active{border-color:#3B82C4;color:#3B82C4;background:rgba(59,130,196,.08)}
 #go-3d-btn{background:none;border:1px solid #2A2A2E;color:#888;font-family:'Inter',sans-serif;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;padding:5px 12px;border-radius:4px;cursor:pointer;transition:border-color .2s,color .2s}
 #go-3d-btn:hover{border-color:#E89B3C;color:#E89B3C}
+#perspective-btn{background:none;border:1px solid #2A2A2E;color:#888;font-family:'Inter',sans-serif;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;padding:5px 12px;border-radius:4px;cursor:pointer;transition:border-color .2s,color .2s}
+#perspective-btn:hover{border-color:#E89B3C;color:#E89B3C}
 
 #l2-right-panel{position:absolute;top:0;right:0;bottom:0;width:320px;background:#17171B;border-left:1px solid #2A2A2E;display:flex;flex-direction:column;z-index:35;transition:transform .3s ease}
 #l2-right-panel.collapsed{transform:translateX(320px)}
@@ -201,6 +203,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0E0E10;font-family:
     <div id="l2-badge">Layer 2 — Borehole Site Map</div>
     <button id="xs-btn">[ Draw Cross-Section ]</button>
     <button id="go-3d-btn">⬇ GO UNDERGROUND — 3D GRADE MODEL</button>
+    <button id="perspective-btn">🏔️ PERSPECTIVE</button>
     <button id="panel-show-btn" title="Open panel">≡ Panel</button>
   </div>
   <div id="l2-right-panel">
@@ -388,7 +391,24 @@ function initLayer2() {
   if (layer2Active) return;
   layer2Active = true;
   markerEl.style.display = 'none';
-  map.easeTo({ center: [DEPOSIT_CENTROID.lng, DEPOSIT_CENTROID.lat], zoom: ZOOM_L2, pitch: 0, bearing: 0, duration: 1600 });
+
+  const bounds = new maplibregl.LngLatBounds();
+  BOREHOLES_GEOJSON.features.forEach(f => bounds.extend(f.geometry.coordinates));
+  const cam = map.cameraForBounds(bounds, { padding: 120 });
+  map.easeTo({ center: cam.center, zoom: Math.max(cam.zoom - 0.5, 12), pitch: 65, bearing: -20, duration: 1600 });
+
+  map.addSource('osm-labels', {
+    type: 'raster',
+    tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+    tileSize: 256,
+    attribution: '© OpenStreetMap contributors'
+  });
+  map.addLayer({
+    id: 'osm-labels',
+    type: 'raster',
+    source: 'osm-labels',
+    paint: { 'raster-opacity': 0.35 }
+  });
 
   map.addSource('boreholes', { type: 'geojson', data: BOREHOLES_GEOJSON });
   map.addLayer({
@@ -634,6 +654,15 @@ function setupBackButton() {
     setTimeout(() => { document.getElementById('hero').style.transition = ''; document.getElementById('l2-ui').classList.add('visible'); zoomFired = false; layer2Active = false; const reFire = () => { clearTimeout(null); fireZoom(); }; window.addEventListener('wheel', reFire, { once:true, passive:true }); window.addEventListener('click', reFire, { once:true }); window.addEventListener('touchstart', reFire, { once:true, passive:true }); window.addEventListener('keydown', reFire, { once:true }); }, 3200);
   });
 }
+
+function resetToPerspective() {
+  const bounds = new maplibregl.LngLatBounds();
+  BOREHOLES_GEOJSON.features.forEach(f => bounds.extend(f.geometry.coordinates));
+  const cam = map.cameraForBounds(bounds, { padding: 120 });
+  map.easeTo({ center: cam.center, zoom: Math.max(cam.zoom - 0.5, 12), pitch: 65, bearing: -20, duration: 1200 });
+}
+
+document.getElementById('perspective-btn').addEventListener('click', resetToPerspective);
 
 function handleMobilePanel() {
   if (window.innerWidth > 768) return;
